@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>InboxOne Admin — নতুন পাসওয়ার্ড বসান</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, "Noto Sans Bengali", sans-serif; background:#f4f7fb; color:#19263a; }
+  header { background: linear-gradient(120deg,#f59e0b,#ec4899 55%,#7c3aed); color:#fff; padding:28px 20px 22px; }
+  header h1 { margin:0; font-size:28px; }
+  header p { margin:6px 0 0; opacity:.92; }
+  main { max-width:520px; margin:0 auto; padding:22px 18px 40px; }
+  .card { background:#fff; border:1px solid #d7e1ee; border-radius:20px; padding:20px; }
+  label { display:block; font-weight:700; margin:16px 0 6px; }
+  input { width:100%; font-size:17px; padding:13px 14px; border:1px solid #c3d2e4; border-radius:14px; }
+  button { width:100%; margin-top:22px; font-size:17px; font-weight:700; color:#fff; background:#25aa5a; border:0; border-radius:28px; padding:15px; cursor:pointer; }
+  button:disabled { opacity:.55; }
+  #msg { margin-top:16px; font-size:16px; line-height:1.55; }
+  .ok { color:#128c4a; font-weight:700; }
+  .err { color:#c62828; font-weight:700; }
+  .note { color:#64768c; line-height:1.6; }
+</style>
+</head>
+<body>
+<header>
+  <h1>InboxOne Admin</h1>
+  <p>নতুন পাসওয়ার্ড বসান</p>
+</header>
+<main>
+  <div class="card">
+    <p class="note">নতুন পাসওয়ার্ডটা দুইবার লিখে বাটনে চাপ দিন। এই পাসওয়ার্ড দিয়েই InboxOne অ্যাডমিন প্যানেল আর কুড়িগ্রাম অ্যাডমিন প্যানেল অ্যাপ — দুটোতেই লগইন হবে। পাসওয়ার্ড কারো সাথে শেয়ার করবেন না, স্ক্রিনশটেও দেখাবেন না।</p>
+    <form id="form">
+      <label for="p1">নতুন পাসওয়ার্ড</label>
+      <input id="p1" type="password" autocomplete="new-password" minlength="6" required>
+      <label for="p2">আবার নতুন পাসওয়ার্ড</label>
+      <input id="p2" type="password" autocomplete="new-password" minlength="6" required>
+      <button id="btn" type="submit">নতুন পাসওয়ার্ড বসান</button>
+    </form>
+    <div id="msg"></div>
+  </div>
+</main>
+<script>
+(function () {
+  var SUPABASE_URL = "https://tnofmawrmlsjevfkzmrp.supabase.co";
+  var PUBLISHABLE_KEY = "sb_publishable_-LJ6WMIQHPyRn6T_jlAEiQ_jFQkJySM";
+  var params = new URLSearchParams(location.hash.replace(/^#/, ""));
+  var token = params.get("access_token");
+  var err = params.get("error_description") || params.get("error");
+  var msg = document.getElementById("msg");
+  var form = document.getElementById("form");
+  var btn = document.getElementById("btn");
+  function show(text, cls) { msg.textContent = text; msg.className = cls || ""; }
+  if (err) {
+    show("লিংকটার মেয়াদ শেষ বা লিংকটা ঠিক নেই। InboxOne অ্যাপ থেকে আবার রিসেট লিংক পাঠিয়ে নতুন ইমেইলের লিংকে চাপ দিন।", "err");
+    btn.disabled = true;
+    return;
+  }
+  if (!token) {
+    show("এই পেজটা ইমেইলে পাঠানো রিসেট লিংক থেকে খুলতে হবে। InboxOne অ্যাপের অ্যাডমিন লগইন স্ক্রিন থেকে রিসেট লিংক পাঠান, তারপর ইমেইলের লিংকে চাপ দিন।", "err");
+    btn.disabled = true;
+    return;
+  }
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var p1 = document.getElementById("p1").value.trim();
+    var p2 = document.getElementById("p2").value.trim();
+    if (p1.length < 6) { show("পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।", "err"); return; }
+    if (p1 !== p2) { show("দুইবার দেওয়া পাসওয়ার্ড মিলছে না, আবার দেখে দিন।", "err"); return; }
+    btn.disabled = true;
+    btn.textContent = "বসানো হচ্ছে…";
+    fetch(SUPABASE_URL + "/auth/v1/user", {
+      method: "PUT",
+      headers: {
+        "apikey": PUBLISHABLE_KEY,
+        "Authorization": "Bearer " + token,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ password: p1 })
+    }).then(function (r) {
+      if (!r.ok) throw new Error("bad");
+      history.replaceState(null, "", location.pathname);
+      form.style.display = "none";
+      show("✓ পাসওয়ার্ড বদলে গেছে। এখন InboxOne অ্যাপে গিয়ে অ্যাডমিন ইমেইল আর এই নতুন পাসওয়ার্ড দিয়ে লগইন করুন।", "ok");
+    }).catch(function () {
+      btn.disabled = false;
+      btn.textContent = "নতুন পাসওয়ার্ড বসান";
+      show("পাসওয়ার্ড বসানো যায়নি — লিংকটার মেয়াদ শেষ হয়ে থাকতে পারে। অ্যাপ থেকে আবার রিসেট লিংক পাঠিয়ে চেষ্টা করুন।", "err");
+    });
+  });
+})();
+</script>
+</body>
+</html>
